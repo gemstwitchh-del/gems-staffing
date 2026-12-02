@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Vouch inbox</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#140d11;color:#f7eef1;padding:24px}
+main{max-width:760px;margin:0 auto}h1{margin:0 0 4px}p.s{color:#ac949d;margin:0 0 20px}
+input,button{font:inherit;border-radius:10px;border:1px solid #32202a;background:#1e1419;color:inherit;padding:10px 14px}
+button{cursor:pointer}button.ok{background:#ff4d7d;border-color:#ff4d7d;color:#1d0510;font-weight:600}button.no{border-color:#7a2a3d;color:#ff9aaf}
+.row{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}.row input{flex:1;min-width:200px}
+.card{background:#1e1419;border:1px solid #32202a;border-radius:14px;padding:16px;margin-bottom:12px}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:8px}.av{width:48px;height:48px;border-radius:50%;background:#32202a;object-fit:cover;display:grid;place-items:center;font-weight:700;flex:none}
+.h{color:#ac949d;font-size:14px}.tag{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid #32202a;margin-left:auto}.tag.p{color:#ffd166;border-color:#6b5420}.tag.a{color:#7be0a0;border-color:#1f5a38}
+.q{white-space:pre-wrap;word-break:break-word;margin:0 0 12px}.act{display:flex;gap:8px}#msg{color:#ff9aaf;min-height:1.5em}
+</style></head><body><main>
+<h1>Vouch inbox</h1><p class="s">Approve a vouch to put it on your wall. Delete the ones you don't want.</p>
+<form class="row" id="f"><input id="k" type="password" placeholder="Admin key" autocomplete="current-password"><button class="ok" type="submit">Open inbox</button></form>
+<p id="msg"></p><div id="list"></div></main>
+<script>
+const $=s=>document.querySelector(s);let key="";try{key=sessionStorage.getItem("ak")||""}catch(e){}
+async function api(method,body){const r=await fetch("/api/admin",{method,headers:{"x-admin-key":key,"content-type":"application/json"},body:body?JSON.stringify(body):undefined});if(r.status===401)throw new Error("Wrong admin key.");if(!r.ok)throw new Error("Something went wrong ("+r.status+").");return r.json()}
+function card(v){const c=document.createElement("div");c.className="card";const top=document.createElement("div");top.className="top";
+ const av=v.avatar?Object.assign(document.createElement("img"),{src:v.avatar,alt:""}):Object.assign(document.createElement("div"),{textContent:(v.name||"?").charAt(0).toUpperCase()});av.className="av";
+ const who=document.createElement("div");const n=document.createElement("strong");n.textContent=v.name;const h=document.createElement("div");h.className="h";h.textContent=(v.handle?"@"+v.handle+" · ":"")+new Date(v.createdAt).toLocaleString();who.append(n,h);
+ const tag=document.createElement("span");tag.className="tag "+(v.approved?"a":"p");tag.textContent=v.approved?"On wall":"Pending";top.append(av,who,tag);
+ const q=document.createElement("p");q.className="q";q.textContent=v.text;const act=document.createElement("div");act.className="act";
+ const mk=(t,cls,a)=>{const b=document.createElement("button");b.textContent=t;b.className=cls;b.onclick=async()=>{if(a==="delete"&&!confirm("Delete this vouch?"))return;b.disabled=true;try{await api("POST",{id:v.id,action:a});load()}catch(e){$("#msg").textContent=e.message;b.disabled=false}};return b};
+ if(v.approved)act.append(mk("Take down","no","unapprove"));else act.append(mk("Approve","ok","approve"));act.append(mk("Delete","no","delete"));
+ c.append(top,q,act);return c}
+async function load(){$("#msg").textContent="";try{const rows=await api("GET");try{sessionStorage.setItem("ak",key)}catch(e){}
+ $("#list").replaceChildren(...(rows.length?rows.map(card):[Object.assign(document.createElement("p"),{textContent:"No vouches yet."})]))}catch(e){$("#msg").textContent=e.message;$("#list").replaceChildren()}}
+$("#f").addEventListener("submit",e=>{e.preventDefault();key=$("#k").value;load()});if(key){$("#k").value=key;load()}
+</script></body></html>
